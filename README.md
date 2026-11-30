@@ -84,6 +84,16 @@ dpkg --purge napi-api napi-ui && apt install ./napiconfig_*_arm64.deb
 Службы: `napi-api`, `napi-cert` (первый запуск), `napi-ttyd` (если есть `/usr/bin/ttyd`),
 `napi-influx-link` (токены InfluxDB, каждая загрузка).
 
+Перезапуск при падении — systemd, отдельного сторожа нет. Пауза перед перезапуском 3 с у всех
+(по умолчанию 100 мс, и постоянная ошибка превращается в быстрый цикл). Для служб чужих пакетов —
+дополнения в `/usr/lib/systemd/system/<служба>.service.d/`:
+
+| Служба | Дополнение | Что задаёт |
+|---|---|---|
+| `nginx` | `10-napi-restart.conf` | `Restart=on-failure` (в пакете nginx перезапуска нет), пауза 3 с |
+| `telegraf` | `10-napi-limits.conf` | пауза 3 с, `MemoryMax=128M` (telegraf-light на 5 датчиках ~21 МБ, полный ~48 МБ) |
+| `influxdb` | `10-napi-restart.conf` | пауза 3 с; без лимита памяти: убийство по лимиту теряет незаписанные данные |
+
 Проверки в systemd-контейнере: `scripts/test-install.sh noble`, `scripts/test-influx.sh noble`,
 `scripts/test-netplan.sh noble networkd|nm`.
 
