@@ -55,7 +55,7 @@ echo "deb [arch=arm64 signed-by=/usr/share/keyrings/napilab.gpg] https://repo.na
 apt update && apt install napiconfig        # или ./napiconfig_*_arm64.deb
 ```
 
-Открой `https://<ip>/`. Вход по умолчанию: `admin` / `admin`, смени пароль.
+Открой `https://<ip>:8099/`. Вход по умолчанию: `admin` / `admin`, смени пароль.
 
 Переход со старых пакетов `napi-api` + `napi-ui`: их postrm при purge удаляет
 `/etc/napi-api`, `/var/lib/napi-api` и сертификат, а `napiconfig` использует те же пути.
@@ -76,7 +76,7 @@ dpkg --purge napi-api napi-ui && apt install ./napiconfig_*_arm64.deb
 | `/etc/napi-api/napi-api.env` | конфиг (`app/.env` указывает сюда), не перезаписывается |
 | `/var/lib/napi-api/db` | база SQLite (только root) |
 | `/var/lib/napi-api/sensor_configs` | конфиги датчиков; telegraf читает их по symlink из `/etc/telegraf/telegraf.d` |
-| `/etc/nginx/sites-available/napi.conf` | сайт: HTTPS, `/api` и `/tty/` (conffile) |
+| `/etc/nginx/sites-available/napi.conf` | сайт: HTTPS на порту 8099, `/api` и `/tty/` (conffile) |
 | `/etc/nginx/napi.d/*.conf` | дополнительные location; `00-http2.conf` пишет postinst, если nginx ≥ 1.25.1 |
 | `/etc/nginx/cert.pem`, `key.pem` | самоподписанный сертификат устройства |
 | `/etc/nginx/ttyd_tokens.map` | токены веб-терминала |
@@ -164,7 +164,11 @@ napi-api пишет netplan-файл `/etc/netplan/01-network.yaml` (тольк�
 
 ## Отличия от NapiLinux
 
-- nginx штатный из Debian/Ubuntu вместо собственной сборки; стандартный сайт `default` отключается.
+- nginx штатный из Debian/Ubuntu вместо собственной сборки.
+- Веб-интерфейс на порту **8099** (`https://<ip>:8099/`), а не на 80/443: стандартные порты и сайт
+  nginx `default` остаются другим сервисам платы. Перенаправления с 80 нет, HSTS не отправляется
+  (он действует на все порты адреса). 8099 выбран свободным от известных служб: 8086–8089 у
+  InfluxDB (8088 — RPC резервного копирования InfluxDB 1.x), 8094 у Telegraf, 8428 у VictoriaMetrics.
 - Модуль `napi_upgrade` (SWUpdate) включается только на NapiLinux, на Armbian он скрыт автоматически.
 - «Сброс к заводским» вызывает `fw_setenv resetroot yes`; на Armbian нужен `u-boot-tools` и логика в загрузчике.
 - Сертификат RSA 2048 вместо 4096: быстрее на слабых CPU.

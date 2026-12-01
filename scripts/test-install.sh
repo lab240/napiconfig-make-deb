@@ -42,22 +42,23 @@ dx 'ls -l /etc/nginx/cert.pem /etc/nginx/key.pem /etc/nginx/ttyd_tokens.map /etc
 dx 'grep -c "^KEY_API_SECRET=.\+" /etc/napi-api/napi-api.env'
 
 echo "== http"
-dx 'curl -s -o /dev/null -w "http / -> %{http_code} %{redirect_url}\n" http://127.0.0.1/'
-dx 'curl -sk -o /dev/null -w "https / -> %{http_code}\n" https://127.0.0.1/'
-dx 'curl -sk -o /dev/null -w "https /assets/* -> %{http_code}\n" https://127.0.0.1$(curl -sk https://127.0.0.1/ | grep -o "/assets/[^\"]*\.js" | head -1)'
-dx 'curl -sk -o /dev/null -w "https /tty/ no token -> %{http_code}\n" https://127.0.0.1/tty/'
-dx 'curl -sk -o /dev/null -w "https /api/v1/system/modules no auth -> %{http_code}\n" https://127.0.0.1/api/v1/system/modules'
+# Ports 80/443 are not ours any more: the stock nginx site answers there, no redirect.
+dx 'curl -s -o /dev/null -w "http :80 (stock site, not napiconfig) -> %{http_code} %{redirect_url}\n" http://127.0.0.1/'
+dx 'curl -sk -o /dev/null -w "https / -> %{http_code}\n" https://127.0.0.1:8099/'
+dx 'curl -sk -o /dev/null -w "https /assets/* -> %{http_code}\n" https://127.0.0.1:8099$(curl -sk https://127.0.0.1:8099/ | grep -o "/assets/[^\"]*\.js" | head -1)'
+dx 'curl -sk -o /dev/null -w "https /tty/ no token -> %{http_code}\n" https://127.0.0.1:8099/tty/'
+dx 'curl -sk -o /dev/null -w "https /api/v1/system/modules no auth -> %{http_code}\n" https://127.0.0.1:8099/api/v1/system/modules'
 
 echo "== login admin/admin"
-TOKEN=$(dx "curl -sk -X POST https://127.0.0.1/api/v1/login -d 'username=admin&password=admin' \
+TOKEN=$(dx "curl -sk -X POST https://127.0.0.1:8099/api/v1/login -d 'username=admin&password=admin' \
 " | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("access_token",""))' || true)
 if [ -z "$TOKEN" ]; then
-    dx "curl -sk -X POST https://127.0.0.1/api/v1/login -d 'username=admin&password=admin'"; echo
+    dx "curl -sk -X POST https://127.0.0.1:8099/api/v1/login -d 'username=admin&password=admin'"; echo
     echo "login FAILED"
 else
     echo "login ok"
     for p in system/modules system/services/list system/time system_stats/all network/interfaces; do
-        dx "curl -sk -o /dev/null -w '/api/v1/$p -> %{http_code}\n' -H 'Authorization: Bearer $TOKEN' https://127.0.0.1/api/v1/$p"
+        dx "curl -sk -o /dev/null -w '/api/v1/$p -> %{http_code}\n' -H 'Authorization: Bearer $TOKEN' https://127.0.0.1:8099/api/v1/$p"
     done
 fi
 
@@ -65,10 +66,10 @@ if dx 'apt-cache policy ttyd 2>/dev/null | grep -q "Candidate: [0-9]"'; then
     echo "== web terminal (ttyd)"
     dx 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ttyd >/dev/null && systemctl restart napi-ttyd && sleep 2 && systemctl is-active napi-ttyd'
     TT=$(dx "grep -Eom1 '^[0-9a-f]{32}' /etc/nginx/ttyd_tokens.map")
-    dx "curl -sk -o /dev/null -w '/tty/?token=valid -> %{http_code}\n' 'https://127.0.0.1/tty/?token=$TT'"
-    dx "curl -sk -o /dev/null -w '/tty/?token=bad -> %{http_code}\n' 'https://127.0.0.1/tty/?token=bad'"
-    dx "curl -sk -o /dev/null -w '/tty/token with cookie -> %{http_code}\n' -b 'napi_tty=$TT' https://127.0.0.1/tty/token"
-    dx "curl -sk -o /dev/null -w '/tty/ws upgrade with cookie -> %{http_code}\n' -b 'napi_tty=$TT' -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Sec-WebSocket-Protocol: tty' --max-time 3 --http1.1 https://127.0.0.1/tty/ws" || true
+    dx "curl -sk -o /dev/null -w '/tty/?token=valid -> %{http_code}\n' 'https://127.0.0.1:8099/tty/?token=$TT'"
+    dx "curl -sk -o /dev/null -w '/tty/?token=bad -> %{http_code}\n' 'https://127.0.0.1:8099/tty/?token=bad'"
+    dx "curl -sk -o /dev/null -w '/tty/token with cookie -> %{http_code}\n' -b 'napi_tty=$TT' https://127.0.0.1:8099/tty/token"
+    dx "curl -sk -o /dev/null -w '/tty/ws upgrade with cookie -> %{http_code}\n' -b 'napi_tty=$TT' -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Sec-WebSocket-Protocol: tty' --max-time 3 --http1.1 https://127.0.0.1:8099/tty/ws" || true
 fi
 
 echo "== napi-api journal (warnings and errors)"

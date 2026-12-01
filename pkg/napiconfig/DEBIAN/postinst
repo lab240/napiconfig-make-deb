@@ -42,10 +42,8 @@ if [ "$1" = "configure" ]; then
 
     # --- Web UI (nginx) ---
     ln -sf ../sites-available/$SITE /etc/nginx/sites-enabled/$SITE
-    # The stock site also wants "listen 80 default_server".
-    if [ -L /etc/nginx/sites-enabled/default ]; then
-        rm -f /etc/nginx/sites-enabled/default
-    fi
+    # The site listens on 8099 only: ports 80/443 and the stock "default" site
+    # stay as they are.
     install -d -m 0755 /etc/nginx/napi.d
     if nginx_has_http2_on; then
         echo "http2 on;" > "$HTTP2"
