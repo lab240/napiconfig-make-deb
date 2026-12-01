@@ -2,6 +2,9 @@
 
 Упаковка NaPi (бэкенд `napi-api` + фронтенд `napi-ui`) в один `.deb` `napiconfig` для arm64 и amd64.
 
+Как установить и пользоваться NapiConfig (с описанием возможностей и скриншотами):
+[lab240/napiconfig](https://github.com/lab240/napiconfig).
+
 ## Сборка
 
 Нужен Docker на хосте arm64. amd64 собирается там же без эмуляции: колёса Python
